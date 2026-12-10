@@ -1,58 +1,36 @@
-package com.example.mpipcomunication.ui.theme
+package mk.ukim.finki.blizu.core.designsystem
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
-
+/**
+ * Единствената тема за сите модули. Dynamic color (Material You) е намерно исклучен,
+ * за сите тимови да ги имаат истите FINKI бои на секој уред.
+ *
+ * Тим 7 може да ја форсира темната тема за време на ноќна сесија: FinkiTheme(darkTheme = true) { … }
+ */
 @Composable
-fun MPiPComunicationTheme(
+fun FinkiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val extra = if (darkTheme) FinkiDarkExtra else FinkiLightExtra
+    CompositionLocalProvider(LocalFinkiExtraColors provides extra) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) FinkiDarkColorScheme else FinkiLightColorScheme,
+            typography = FinkiTypography,
+            shapes = FinkiShapes,
+            content = content,
+        )
     }
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+/** Пристап до дополнителните бои: FinkiTheme.extra.statusOk итн. */
+object FinkiTheme {
+    val extra: FinkiExtraColors
+        @Composable @ReadOnlyComposable
+        get() = LocalFinkiExtraColors.current
 }
