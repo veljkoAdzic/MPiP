@@ -2,6 +2,7 @@ package com.example.mpipcomunication.ui.theme
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mpipcomunication.R
 
 // ───────────────────────── Фокус ─────────────────────────
@@ -367,74 +371,82 @@ fun FinkiFooter(modifier: Modifier = Modifier) {
 }
 
 /**
- * Почетен екран: знакот и името Близу, модулот на тимот и логото на ФИНКИ при дното.
+ * Почетен екран „Близу“: знакот во средина на концентрични кругови што бледнеат,
+ * името, пораката „Тука сме за Вас.“ и логото на ФИНКИ при дното.
  * Прикажувајте го само додека апликацијата навистина се вчитува.
  */
 @Composable
 fun FinkiSplashScreen(
-    moduleName: String?,
     modifier: Modifier = Modifier,
     appName: String = "Близу",
+    tagline: String = "Тука сме за Вас.",
     showProgress: Boolean = false,
 ) {
-    val x = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiTheme.extra
+    val x = mk.ukim.finki.blizu.core.designsystem.FinkiTheme.extra
+    val dimens = mk.ukim.finki.blizu.core.designsystem.FinkiDimens
+    val ringColor = mk.ukim.finki.blizu.core.designsystem.FinkiPalette.Blue
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space5, vertical = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space7),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.weight(1f))
-            BlizuMark(Modifier.size(120.dp))
-            Spacer(
-                _root_ide_package_.androidx.compose.ui.Modifier.Companion.height(
-                    _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space4))
-            Text(
-                appName,
-                style = MaterialTheme.typography.displaySmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (moduleName != null) {
-                Spacer(
-                    _root_ide_package_.androidx.compose.ui.Modifier.Companion.height(
-                        _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space2))
-                Text(moduleName, style = MaterialTheme.typography.bodyLarge, color = x.inkMuted, textAlign = TextAlign.Center)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Знакот е ~38% од ширината на екранот, како во дизајнот.
+            val markSize = maxWidth * 0.38f
+            val ringStroke = maxWidth * 0.017f
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding()
+                    .padding(bottom = dimens.Space6),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.weight(1f))
+                Box(contentAlignment = Alignment.Center) {
+                    // Кругови околу знакот: радиус × множител, сè побледи нанадвор.
+                    Canvas(Modifier.size(markSize)) {
+                        val r = size.minDimension / 2f
+                        val stroke = Stroke(width = ringStroke.toPx())
+                        listOf(1.62f to 0.36f, 2.12f to 0.22f, 2.64f to 0.13f, 3.10f to 0.07f)
+                            .forEach { (scale, alpha) ->
+                                drawCircle(ringColor.copy(alpha = alpha), radius = r * scale, style = stroke)
+                            }
+                    }
+                    BlizuMark(Modifier.size(markSize))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    appName,
+                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 48.sp, lineHeight = 56.sp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Spacer(Modifier.height(dimens.Space3))
+                Text(
+                    tagline,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 24.sp, lineHeight = 32.sp),
+                    color = x.inkMuted,
+                    textAlign = TextAlign.Center,
+                )
+                if (showProgress) {
+                    Spacer(Modifier.height(dimens.Space5))
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.weight(0.6f))
+                FinkiLogo(
+                    imageModifier = Modifier
+                        .width(this@BoxWithConstraints.maxWidth * 0.68f)
+                        .aspectRatio(LOGO_ASPECT),
+                )
             }
-            if (showProgress) {
-                Spacer(
-                    _root_ide_package_.androidx.compose.ui.Modifier.Companion.height(
-                        _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space5))
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                Spacer(
-                    _root_ide_package_.androidx.compose.ui.Modifier.Companion.height(
-                        _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space2))
-                Text("Се вчитува…", style = MaterialTheme.typography.bodyMedium, color = x.inkMuted)
-            }
-            Spacer(Modifier.weight(1f))
-            FinkiLogo()
-            Spacer(
-                _root_ide_package_.androidx.compose.ui.Modifier.Companion.height(
-                    _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space3))
-            Text(
-                "Мобилни платформи и програмирање",
-                style = MaterialTheme.typography.bodySmall,
-                color = x.inkMuted,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }
 
 // ───────────────────────── Прегледи (Android Studio) ─────────────────────────
 
-@Preview(name = "Splash – светла", widthDp = 360, heightDp = 640)
-@Preview(name = "Splash – темна", widthDp = 360, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Splash – светла", widthDp = 360, heightDp = 720)
+@Preview(name = "Splash – темна", widthDp = 360, heightDp = 720, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun SplashPreview() = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiTheme {
-    FinkiSplashScreen(moduleName = "Потсетници и известувања")
+    FinkiSplashScreen()
 }
 
 @Preview(name = "Компоненти – светла", widthDp = 360)
