@@ -1,0 +1,137 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users/{uid}   (written by the sign-in / profile screens)
+//   - name: string (required) - full name, e.g. "Ана Петрова"
+//   - role: string (required) - label shown under the name, e.g. "Негувател"
+//
+// Collection: calls/{callId}
+//   - callerId, calleeId: string (required, immutable)
+//   - callerName, callerRole: string (required, immutable, copied from users/{callerId})
+//   - status: 'ringing' -> 'accepted' | 'declined' | 'busy' | 'ended'; 'accepted' -> 'ended'
+//   - createdAt: timestamp (required, immutable, server time)
+//   - offer: string, offerRevision: int      - written by the caller only
+//   - answer: string|null, answerRevision: int - written by the callee only
+//   - callerVideo: bool (caller only), calleeVideo: bool (callee only)
+//
+// Collections: calls/{callId}/callerCandidates/{id}, calls/{callId}/calleeCandidates/{id}
+//   - sdpMid: string, sdpMLineIndex: int, candidate: string, revision: int (all immutable)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // The rules for creating and editing profiles belong to the profile screens.
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+    }
+
+    match /calls/{callId} {
+      function isValidCall(data) {
+        return data.keys().hasOnly(['callerId', 'callerName', 'callerRole', 'calleeId', 'status', 'createdAt',
+                                    'offer', 'offerRevision', 'answer', 'answerRevision',
+                                    'callerVideo', 'calleeVideo'])
+          && data.keys().hasAll(['callerId', 'callerName', 'callerRole', 'calleeId', 'status', 'createdAt',
+                                 'offer', 'offerRevision', 'answer', 'answerRevision',
+                                 'callerVideo', 'calleeVideo'])
+          && data.callerId is string
+          && data.calleeId is string && data.calleeId.size() > 0 && data.calleeId.size() <= 128
+          && data.callerName is string && data.callerName.size() <= 100
+          && data.callerRole is string && data.callerRole.size() <= 50
+          && data.status in ['ringing', 'accepted', 'declined', 'busy', 'ended']
+          && data.createdAt is timestamp
+          && data.offer is string && data.offer.size() > 0 && data.offer.size() <= 50000
+          && data.offerRevision is int && data.offerRevision >= 1
+          && (data.answer == null || (data.answer is string && data.answer.size() <= 50000))
+          && data.answerRevision is int && data.answerRevision >= 0
+          && data.callerVideo is bool
+          && data.calleeVideo is bool;
+      }
+
+      function callerProfile() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      }
+
+      function changesOnly(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+      }
+
+      function isValidTransition(next) {
+        return request.resource.data.status == resource.data.status
+          || (resource.data.status == 'ringing' && request.resource.data.status in next)
+          || (resource.data.status == 'accepted' && request.resource.data.status == 'ended');
+      }
+
+      allow read: if isOwner(resource.data.callerId) || isOwner(resource.data.calleeId);
+
+      allow create: if isOwner(request.resource.data.callerId)
+        && isValidCall(request.resource.data)
+        && request.resource.data.calleeId != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.calleeId))
+        && request.resource.data.callerName == callerProfile().name
+        && request.resource.data.callerRole == callerProfile().role
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.offerRevision == 1
+        && request.resource.data.answer == null
+        && request.resource.data.answerRevision == 0
+        && request.resource.data.callerVideo == false
+        && request.resource.data.calleeVideo == false;
+
+      // A finished call can no longer change.
+      allow update: if isValidCall(request.resource.data)
+        && resource.data.status in ['ringing', 'accepted']
+        && (
+          (isOwner(resource.data.callerId)
+            && changesOnly(['status', 'offer', 'offerRevision', 'callerVideo'])
+            && isValidTransition(['ended'])
+            && request.resource.data.offerRevision >= resource.data.offerRevision)
+          ||
+          (isOwner(resource.data.calleeId)
+            && changesOnly(['status', 'answer', 'answerRevision', 'calleeVideo'])
+            && isValidTransition(['accepted', 'declined', 'busy', 'ended'])
+            && request.resource.data.answerRevision >= resource.data.answerRevision
+            && request.resource.data.answerRevision <= resource.data.offerRevision)
+        );
+
+      function call() {
+        return get(/databases/$(database)/documents/calls/$(callId)).data;
+      }
+
+      function isValidCandidate(data) {
+        return data.keys().hasOnly(['sdpMid', 'sdpMLineIndex', 'candidate', 'revision'])
+          && data.keys().hasAll(['sdpMid', 'sdpMLineIndex', 'candidate', 'revision'])
+          && data.sdpMid is string && data.sdpMid.size() <= 32
+          && data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex < 16
+          && data.candidate is string && data.candidate.size() <= 1000
+          && data.revision is int && data.revision >= 1;
+      }
+
+      match /callerCandidates/{candidateId} {
+        allow read: if isOwner(call().calleeId);
+        allow create: if isOwner(call().callerId)
+          && call().status in ['ringing', 'accepted']
+          && isValidCandidate(request.resource.data);
+      }
+
+      match /calleeCandidates/{candidateId} {
+        allow read: if isOwner(call().callerId);
+        allow create: if isOwner(call().calleeId)
+          && call().status in ['ringing', 'accepted']
+          && isValidCandidate(request.resource.data);
+      }
+    }
+  }
+}

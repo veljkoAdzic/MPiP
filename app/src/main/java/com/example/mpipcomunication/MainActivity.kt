@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,18 +14,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.mpipcomunication.call.demo.CallDemo
+import com.example.mpipcomunication.call.ui.CallRoute
+import com.example.mpipcomunication.call.ui.CallViewModel
 import com.example.mpipcomunication.data.mock.MockAuthRepository
 import com.example.mpipcomunication.data.mock.MockUser
 import com.example.mpipcomunication.ui.screens.auth.LoginScreen
 import com.example.mpipcomunication.ui.screens.auth.LoginUiState
 import com.example.mpipcomunication.ui.screens.auth.RegisterScreen
 import com.example.mpipcomunication.ui.screens.auth.RegisterUiState
-import com.example.mpipcomunication.ui.screens.home.HomeScreen
 import com.example.mpipcomunication.ui.theme.FinkiSplashScreen
 import kotlinx.coroutines.delay
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
 
 class MainActivity : ComponentActivity() {
+    private val callViewModel: CallViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -37,6 +42,8 @@ class MainActivity : ComponentActivity() {
                     showSplash = false
                 }
                 if (showSplash) FinkiSplashScreen() else AuthDemo()
+                // Последно, за да биде над сите други екрани.
+                CallRoute(callViewModel)
             }
         }
     }
@@ -111,7 +118,7 @@ private fun AuthDemo() {
 
         DemoScreen.Home -> {
             BackHandler { screen = DemoScreen.Login } // мок одјава
-            HomeScreen()
+            CallDemo() // привремено наместо HomeScreen()
         }
     }
 }
