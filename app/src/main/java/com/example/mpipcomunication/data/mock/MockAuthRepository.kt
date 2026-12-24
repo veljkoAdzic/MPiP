@@ -16,6 +16,7 @@ data class MockUser(
  * Ќе се замени со вистинско HTTP вмрежување и Room во следните чекори.
  * Податоците се губат кога апликацијата ќе се затвори.
  */
+@Deprecated("Use AuthRepository instead")
 object MockAuthRepository {
 
     private val users = mutableListOf(

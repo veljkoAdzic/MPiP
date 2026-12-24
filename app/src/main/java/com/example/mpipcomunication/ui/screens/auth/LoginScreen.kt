@@ -34,31 +34,34 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mpipcomunication.ui.theme.BlizuMark
 import com.example.mpipcomunication.ui.theme.FinkiFooter
 import com.example.mpipcomunication.ui.theme.FinkiOutlinedButton
 import com.example.mpipcomunication.ui.theme.FinkiPrimaryButton
 import mk.ukim.finki.blizu.core.designsystem.FinkiDimens
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
+//import androidx.lifecycle.viewmodel.compose.viewModel
 
 /** Податоците што ги прикажува екранот за најава. Подоцна ќе доаѓаат од ViewModel. */
 data class LoginUiState(
     val email: String = "",
     val password: String = "",
     val errorMessage: String? = null,
+    val isLoggedIn:Boolean = false
 )
 
 /** Екран за најава. Без состојба (stateless): сè доаѓа преку [state] и повиците. */
 @Composable
 fun LoginScreen(
-    state: LoginUiState,
-    onEmailChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
-    onLoginClick: () -> Unit,
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
+    onLoginSuccess: () -> Unit,
+    viewModel: LoginViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     val x = FinkiTheme.extra
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -95,19 +98,19 @@ fun LoginScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space4)) {
                     AuthTextField(
                         label = "Е-пошта",
-                        value = state.email,
-                        onValueChange = onEmailChange,
+                        value = uiState.email,
+                        onValueChange = viewModel::onEmailChange,
                         leadingIcon = Icons.Rounded.Email,
                         keyboardType = KeyboardType.Email,
                     )
                     AuthTextField(
                         label = "Лозинка",
-                        value = state.password,
-                        onValueChange = onPasswordChange,
+                        value = uiState.password,
+                        onValueChange = viewModel::onPasswordChange,
                         leadingIcon = Icons.Rounded.Lock,
                         isPassword = true,
                         imeAction = ImeAction.Done,
-                        errorText = state.errorMessage,
+                        errorText = uiState.errorMessage,
                     )
                 }
 
@@ -122,7 +125,10 @@ fun LoginScreen(
 
                 FinkiPrimaryButton(
                     text = "Најави се",
-                    onClick = onLoginClick,
+                    onClick = {
+                        viewModel.onLoginClick(onLoginSuccess)
+
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(FinkiDimens.Space3))
@@ -141,15 +147,16 @@ fun LoginScreen(
 
 @Composable
 private fun LoginPreviewContent(initial: LoginUiState = LoginUiState()) {
-    var state by remember { mutableStateOf(initial) }
-    LoginScreen(
-        state = state,
-        onEmailChange = { state = state.copy(email = it) },
-        onPasswordChange = { state = state.copy(password = it) },
-        onLoginClick = {},
-        onForgotPasswordClick = {},
-        onRegisterClick = {},
-    )
+//    var state by remember { mutableStateOf(initial) }
+
+//    LoginScreen(
+//        state = state,
+//        onEmailChange = { state = state.copy(email = it) },
+//        onPasswordChange = { state = state.copy(password = it) },
+//        onLoginClick = {},
+//        onForgotPasswordClick = {},
+//        onRegisterClick = {},
+//    )
 }
 
 @Preview(name = "Најава – светла", widthDp = 360, heightDp = 800, showSystemUi = true)

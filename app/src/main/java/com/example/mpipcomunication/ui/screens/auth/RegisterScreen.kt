@@ -41,37 +41,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mpipcomunication.ui.theme.FinkiFooter
 import com.example.mpipcomunication.ui.theme.FinkiPrimaryButton
 import mk.ukim.finki.blizu.core.designsystem.FinkiDimens
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
 
 /** Податоците што ги прикажува екранот за регистрација. Подоцна ќе доаѓаат од ViewModel. */
-data class RegisterUiState(
-    val role: UserRole? = null,
-    val fullName: String = "",
-    val email: String = "",
-    val phone: String = "",
-    val password: String = "",
-    val confirmPassword: String = "",
-    val passwordError: String? = null,
-)
 
 /** Екран за регистрација: избор на улога + лични податоци. Stateless. */
 @Composable
 fun RegisterScreen(
-    state: RegisterUiState,
-    onRoleSelect: (UserRole) -> Unit,
-    onFullNameChange: (String) -> Unit,
-    onEmailChange: (String) -> Unit,
-    onPhoneChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
-    onConfirmPasswordChange: (String) -> Unit,
     onRegisterClick: () -> Unit,
     onBackClick: () -> Unit,
     onLoginClick: () -> Unit,
+    viewModel: RegisterViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+
     val x = FinkiTheme.extra
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -128,8 +117,8 @@ fun RegisterScreen(
                         RoleOption(
                             role = role,
                             icon = role.icon(),
-                            selected = state.role == role,
-                            onClick = { onRoleSelect(role) },
+                            selected = uiState.role == role,
+                            onClick = { viewModel.onRoleSelect(role) },
                         )
                     }
                 }
@@ -141,39 +130,39 @@ fun RegisterScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space4)) {
                     AuthTextField(
                         label = "Име и презиме",
-                        value = state.fullName,
-                        onValueChange = onFullNameChange,
+                        value = uiState.fullName,
+                        onValueChange = viewModel::onFullNameChange,
                         leadingIcon = Icons.Rounded.Person,
                     )
                     AuthTextField(
                         label = "Е-пошта",
-                        value = state.email,
-                        onValueChange = onEmailChange,
+                        value = uiState.email,
+                        onValueChange = viewModel::onEmailChange,
                         leadingIcon = Icons.Rounded.Email,
                         keyboardType = KeyboardType.Email,
                     )
                     AuthTextField(
                         label = "Телефон",
-                        value = state.phone,
-                        onValueChange = onPhoneChange,
+                        value = uiState.phone,
+                        onValueChange = viewModel::onPhoneChange,
                         leadingIcon = Icons.Rounded.Phone,
                         keyboardType = KeyboardType.Phone,
                     )
                     AuthTextField(
                         label = "Лозинка",
-                        value = state.password,
-                        onValueChange = onPasswordChange,
+                        value = uiState.password,
+                        onValueChange = viewModel::onPasswordChange,
                         leadingIcon = Icons.Rounded.Lock,
                         isPassword = true,
                     )
                     AuthTextField(
                         label = "Повторете ја лозинката",
-                        value = state.confirmPassword,
-                        onValueChange = onConfirmPasswordChange,
+                        value = uiState.confirmPassword,
+                        onValueChange = viewModel::onConfirmPasswordChange,
                         leadingIcon = Icons.Rounded.Lock,
                         isPassword = true,
                         imeAction = ImeAction.Done,
-                        errorText = state.passwordError,
+                        errorText = uiState.passwordError,
                     )
                 }
 
@@ -181,7 +170,7 @@ fun RegisterScreen(
                 FinkiPrimaryButton(
                     text = "Регистрирај се",
                     onClick = onRegisterClick,
-                    enabled = state.role != null,
+                    enabled = uiState.role != null,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(FinkiDimens.Space2))
@@ -209,32 +198,32 @@ private fun UserRole.icon() = when (this) {
 
 // ───────────────────────── Прегледи (Android Studio) ─────────────────────────
 
-@Composable
-private fun RegisterPreviewContent(initial: RegisterUiState = RegisterUiState()) {
-    var s by remember { mutableStateOf(initial) }
-    RegisterScreen(
-        state = s,
-        onRoleSelect = { s = s.copy(role = it) },
-        onFullNameChange = { s = s.copy(fullName = it) },
-        onEmailChange = { s = s.copy(email = it) },
-        onPhoneChange = { s = s.copy(phone = it) },
-        onPasswordChange = { s = s.copy(password = it) },
-        onConfirmPasswordChange = { s = s.copy(confirmPassword = it) },
-        onRegisterClick = {},
-        onBackClick = {},
-        onLoginClick = {},
-    )
-}
+//@Composable
+//private fun RegisterPreviewContent(initial: RegisterUiState = RegisterUiState()) {
+//    var s by remember { mutableStateOf(initial) }
+//    RegisterScreen(
+//        state = s,
+//        onRoleSelect = { s = s.copy(role = it) },
+//        onFullNameChange = { s = s.copy(fullName = it) },
+//        onEmailChange = { s = s.copy(email = it) },
+//        onPhoneChange = { s = s.copy(phone = it) },
+//        onPasswordChange = { s = s.copy(password = it) },
+//        onConfirmPasswordChange = { s = s.copy(confirmPassword = it) },
+//        onRegisterClick = {},
+//        onBackClick = {},
+//        onLoginClick = {},
+//    )
+//}
 
-@Preview(name = "Регистрација – светла", widthDp = 360, heightDp = 1400)
-@Preview(name = "Регистрација – темна", widthDp = 360, heightDp = 1400, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun RegisterScreenPreview() = FinkiTheme {
-    RegisterPreviewContent(RegisterUiState(role = UserRole.Elder, fullName = "Мара Петровска"))
-}
-
-@Preview(name = "Регистрација – празна", widthDp = 360, heightDp = 800, showSystemUi = true)
-@Composable
-private fun RegisterScreenEmptyPreview() = FinkiTheme {
-    RegisterPreviewContent()
-}
+//@Preview(name = "Регистрација – светла", widthDp = 360, heightDp = 1400)
+//@Preview(name = "Регистрација – темна", widthDp = 360, heightDp = 1400, uiMode = Configuration.UI_MODE_NIGHT_YES)
+//@Composable
+//private fun RegisterScreenPreview() = FinkiTheme {
+//    RegisterPreviewContent(RegisterUiState(role = UserRole.Elder, fullName = "Мара Петровска"))
+//}
+//
+//@Preview(name = "Регистрација – празна", widthDp = 360, heightDp = 800, showSystemUi = true)
+//@Composable
+//private fun RegisterScreenEmptyPreview() = FinkiTheme {
+//    RegisterPreviewContent()
+//}
