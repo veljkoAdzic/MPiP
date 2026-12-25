@@ -140,7 +140,7 @@ private fun CallScreen(state: CallUiState, viewModel: CallViewModel, onSendMessa
 
 /** Иконите на статусната лента и будниот екран, само додека се гледа повикот. */
 @Composable
-private fun CallWindow(activity: Activity?, darkBackground: Boolean, keepScreenOn: Boolean) {
+internal fun CallWindow(activity: Activity?, darkBackground: Boolean, keepScreenOn: Boolean) {
     val view = LocalView.current
     DisposableEffect(activity, darkBackground, keepScreenOn) {
         val bars = activity?.let { WindowCompat.getInsetsController(it.window, view) }

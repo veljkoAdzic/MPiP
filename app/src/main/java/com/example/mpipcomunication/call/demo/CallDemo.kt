@@ -1,70 +1,89 @@
 package com.example.mpipcomunication.call.demo
 
-import android.widget.Toast
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mpipcomunication.call.CallState
 import com.example.mpipcomunication.call.ui.CallEndedScreen
 import com.example.mpipcomunication.call.ui.CallPermission
-import com.example.mpipcomunication.call.ui.IncomingCallScreen
+import com.example.mpipcomunication.call.ui.CallWindow
 import com.example.mpipcomunication.call.ui.OutgoingCallScreen
 import com.example.mpipcomunication.call.ui.PermissionPanel
 import com.example.mpipcomunication.call.ui.PermissionPrompt
 import com.example.mpipcomunication.call.ui.PromptBackground
 import com.example.mpipcomunication.call.ui.VideoCallScreen
 import com.example.mpipcomunication.call.ui.VoiceCallScreen
-import com.example.mpipcomunication.ui.theme.FinkiOutlinedButton
-import mk.ukim.finki.blizu.core.designsystem.FinkiDimens
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
 
 /**
- * Привремено: мок преглед на екраните 11–16, без вистински повик.
- * Ќе се замени со почетниот екран, од кој се повикува со CallViewModel.startCall.
+ * Привремено: лажен повик со вистинските екрани, бидејќи луѓето се сè уште мок податоци.
+ * Се започнува со [CallDemoViewModel.start]. Кога корисниците ќе бидат во Firebase,
+ * се заменува со CallViewModel.startCall, а екраните ги црта CallRoute.
  */
 @Composable
-fun CallDemo(viewModel: CallDemoViewModel = viewModel()) {
+fun CallDemo(
+    viewModel: CallDemoViewModel,
+    onAllowMicrophone: () -> Unit,
+    onSendMessage: () -> Unit,
+    onClose: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BackHandler(enabled = state.screen != DemoScreen.Menu) { viewModel.open(DemoScreen.Menu) }
-    FinkiTheme(darkTheme = state.screen == DemoScreen.Video) {
-        Surface(Modifier.fillMaxSize()) { DemoContent(state, viewModel) }
+    val context = LocalContext.current
+    // Штом дозволата е дадена (во прашањето или во поставките), повикот продолжува.
+    LifecycleResumeEffect(viewModel) {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            viewModel.onMicrophoneAllowed()
+        }
+        onPauseOrDispose {}
+    }
+    BackHandler {
+        when (state.screen) {
+            DemoScreen.Permission, DemoScreen.Ended -> onClose()
+            else -> viewModel.hangUp()
+        }
+    }
+    val isVideo = state.screen == DemoScreen.Video
+    CallWindow(LocalActivity.current, darkBackground = isVideo, keepScreenOn = isVideo)
+    FinkiTheme(darkTheme = isVideo) {
+        Surface(Modifier.fillMaxSize()) {
+            DemoContent(state, viewModel, onAllowMicrophone, onSendMessage, onClose)
+        }
     }
 }
 
 @Composable
-private fun DemoContent(state: DemoState, viewModel: CallDemoViewModel) {
-    val context = LocalContext.current
-    val openMenu = { viewModel.open(DemoScreen.Menu) }
+private fun DemoContent(
+    state: DemoState,
+    viewModel: CallDemoViewModel,
+    onAllowMicrophone: () -> Unit,
+    onSendMessage: () -> Unit,
+    onClose: () -> Unit,
+) {
     when (state.screen) {
-        DemoScreen.Menu -> DemoMenu(viewModel::open)
         DemoScreen.Permission -> PermissionPanel(
             prompt = PermissionPrompt(CallPermission.Microphone),
             peer = state.peer,
-            onAllow = viewModel::startOutgoing,
-            onNotNow = openMenu,
+            onAllow = onAllowMicrophone,
+            onNotNow = onClose,
         ) {
             PromptBackground(CallState.Outgoing(state.peer), 0)
         }
-        DemoScreen.Outgoing -> OutgoingCallScreen(state.peer, onHangUp = openMenu)
-        DemoScreen.Incoming -> IncomingCallScreen(state.peer, onAccept = viewModel::answer, onDecline = openMenu)
-        DemoScreen.Voice, DemoScreen.Reconnecting -> VoiceCallScreen(
+        DemoScreen.Outgoing -> OutgoingCallScreen(state.peer, onHangUp = viewModel::hangUp)
+        DemoScreen.Voice -> VoiceCallScreen(
             call = state.active,
-            elapsedSeconds = state.seconds,
+            elapsedSeconds = state.seconds ?: 0,
             onToggleMic = viewModel::toggleMic,
             onToggleSpeaker = viewModel::toggleSpeaker,
             onToggleVideo = viewModel::toggleVideo,
@@ -72,7 +91,7 @@ private fun DemoContent(state: DemoState, viewModel: CallDemoViewModel) {
         )
         DemoScreen.Video -> VideoCallScreen(
             call = state.active,
-            elapsedSeconds = state.seconds,
+            elapsedSeconds = state.seconds ?: 0,
             eglContext = null,
             onToggleMic = viewModel::toggleMic,
             onToggleSpeaker = viewModel::toggleSpeaker,
@@ -82,30 +101,9 @@ private fun DemoContent(state: DemoState, viewModel: CallDemoViewModel) {
         )
         DemoScreen.Ended -> CallEndedScreen(
             call = state.ended,
-            onCallAgain = viewModel::startOutgoing,
-            onSendMessage = { Toast.makeText(context, "Тука ќе се отворат пораките", Toast.LENGTH_SHORT).show() },
-            onHome = openMenu,
+            onCallAgain = viewModel::callAgain,
+            onSendMessage = onSendMessage,
+            onHome = onClose,
         )
-    }
-}
-
-@Composable
-private fun DemoMenu(onOpen: (DemoScreen) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .safeDrawingPadding()
-            .padding(FinkiDimens.Space5),
-        verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space3),
-    ) {
-        Text("Екрани за повик", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Изберете екран. Копчињата водат на следниот, а „назад“ ве враќа тука.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        DemoScreen.entries.filter { it != DemoScreen.Menu }.forEach { screen ->
-            FinkiOutlinedButton(screen.label, onClick = { onOpen(screen) }, modifier = Modifier.fillMaxWidth())
-        }
     }
 }
