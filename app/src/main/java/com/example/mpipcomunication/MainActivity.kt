@@ -1,5 +1,7 @@
 package com.example.mpipcomunication
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,14 +14,38 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mpipcomunication.data.mock.MockAuthRepository
 import com.example.mpipcomunication.data.mock.MockUser
+import com.example.mpipcomunication.data.network.NetworkMonitor
 import com.example.mpipcomunication.ui.screens.auth.LoginScreen
 import com.example.mpipcomunication.ui.screens.auth.LoginUiState
 import com.example.mpipcomunication.ui.screens.auth.RegisterScreen
 import com.example.mpipcomunication.ui.screens.auth.RegisterUiState
-import com.example.mpipcomunication.ui.screens.home.HomeScreen
+import com.example.mpipcomunication.ui.screens.auth.UserRole
+import com.example.mpipcomunication.ui.screens.chat.ChatScreen
+import com.example.mpipcomunication.ui.screens.chat.ChatViewModel
+import com.example.mpipcomunication.ui.screens.connect.ConnectCodeScreen
+import com.example.mpipcomunication.ui.screens.connect.ConnectCodeViewModel
+import com.example.mpipcomunication.ui.screens.connect.EnterCodeScreen
+import com.example.mpipcomunication.ui.screens.connect.EnterCodeViewModel
+import com.example.mpipcomunication.ui.screens.home.ElderHomeScreen
+import com.example.mpipcomunication.ui.screens.home.ElderHomeViewModel
+import com.example.mpipcomunication.ui.screens.home.CareHomeScreen
+import com.example.mpipcomunication.ui.screens.home.CareHomeViewModel
+import com.example.mpipcomunication.ui.screens.messages.MessagesScreen
+import com.example.mpipcomunication.ui.screens.messages.MessagesViewModel
+import com.example.mpipcomunication.ui.screens.people.PeopleScreen
+import com.example.mpipcomunication.ui.screens.people.PeopleViewModel
+import com.example.mpipcomunication.ui.screens.settings.SettingsScreen
+import com.example.mpipcomunication.ui.screens.settings.SettingsViewModel
+import com.example.mpipcomunication.ui.screens.settings.readPermissionStatus
+import com.example.mpipcomunication.ui.screens.settings.rememberMicrophoneClick
+import com.example.mpipcomunication.ui.screens.settings.rememberNotificationsClick
 import com.example.mpipcomunication.ui.theme.FinkiSplashScreen
 import kotlinx.coroutines.delay
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
@@ -43,17 +69,33 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Привремени екрани. Ќе се заменат со типизирана навигација во Compose подоцна. */
-private enum class DemoScreen { Login, Register, Home }
+private enum class DemoScreen { Login, Register, ConnectCode, EnterCode, CareHome, ElderHome, People, Messages, Chat, Settings }
 
 /**
- * Привремено: ги поврзува Login, Register и Home со мок податоци (MockAuthRepository).
- * Ќе се замени со вистинска навигација и ViewModel во следните чекори.
+ * Привремено: ги поврзува сите екрани со мок податоци (data/mock).
+ * Секој екран има свој ViewModel, освен Login и Register, кои засега ја чуваат состојбата тука.
+ * Постарото лице почнува на ElderHome, а негувателот и лекарот на CareHome.
+ * Ќе се замени со вистинска навигација во следните чекори.
  */
 @Composable
 private fun AuthDemo() {
     var screen by rememberSaveable { mutableStateOf(DemoScreen.Login) }
+    var connectFrom by rememberSaveable { mutableStateOf(DemoScreen.Login) } // од каде е отворен кодот
+    var peopleFrom by rememberSaveable { mutableStateOf(DemoScreen.ElderHome) } // од каде е отворено „Мои луѓе“
+    var chatPersonId by rememberSaveable { mutableStateOf("") } // со кого е отворен разговорот
     var login by remember { mutableStateOf(LoginUiState()) }
     var register by remember { mutableStateOf(RegisterUiState()) }
+    val user by MockAuthRepository.currentUser.collectAsStateWithLifecycle()
+    val role = user?.role ?: UserRole.Elder
+    val home = if (role == UserRole.Elder) DemoScreen.ElderHome else DemoScreen.CareHome
+    // Кај постарото лице разговорите се на „Пораки“, а кај другите на почетниот екран.
+    val conversations = if (role == UserRole.Elder) DemoScreen.Messages else DemoScreen.CareHome
+    val addPerson = if (role == UserRole.Elder) DemoScreen.ConnectCode else DemoScreen.EnterCode
+
+    LaunchedEffect(Unit) {
+        // Мок корисникот е само во меморија: ако Android ја затворил апликацијата, треба нова најава.
+        if (user == null && screen != DemoScreen.Register) screen = DemoScreen.Login
+    }
 
     when (screen) {
         DemoScreen.Register -> {
@@ -81,7 +123,13 @@ private fun AuthDemo() {
                         register = r.copy(passwordError = error)
                     } else {
                         register = RegisterUiState()
-                        screen = DemoScreen.Home
+                        // Само постарото лице добива код за поврзување.
+                        if (r.role == UserRole.Elder) {
+                            connectFrom = DemoScreen.Login
+                            screen = DemoScreen.ConnectCode
+                        } else {
+                            screen = DemoScreen.CareHome
+                        }
                     }
                 },
                 onBackClick = { screen = DemoScreen.Login },
@@ -94,13 +142,14 @@ private fun AuthDemo() {
             onEmailChange = { login = login.copy(email = it, errorMessage = null) },
             onPasswordChange = { login = login.copy(password = it, errorMessage = null) },
             onLoginClick = {
+                val loggedIn = MockAuthRepository.login(login.email, login.password)
                 login = when {
                     login.email.isBlank() || login.password.isBlank() ->
                         login.copy(errorMessage = "Внесете е-пошта и лозинка.")
-                    MockAuthRepository.login(login.email, login.password) == null ->
+                    loggedIn == null ->
                         login.copy(errorMessage = "Погрешна е-пошта или лозинка.")
                     else -> {
-                        screen = DemoScreen.Home
+                        screen = if (loggedIn.role == UserRole.Elder) DemoScreen.ElderHome else DemoScreen.CareHome
                         LoginUiState()
                     }
                 }
@@ -109,9 +158,164 @@ private fun AuthDemo() {
             onRegisterClick = { screen = DemoScreen.Register },
         )
 
-        DemoScreen.Home -> {
+        DemoScreen.ConnectCode -> {
+            val context = LocalContext.current
+            val viewModel: ConnectCodeViewModel = viewModel()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            BackHandler { screen = connectFrom }
+            ConnectCodeScreen(
+                state = state,
+                onShareClick = { shareCode(context, state.formattedCode) },
+                onDoneClick = { screen = DemoScreen.ElderHome },
+                onBackClick = { screen = connectFrom },
+            )
+        }
+
+        DemoScreen.EnterCode -> {
+            val viewModel: EnterCodeViewModel = viewModel()
+            val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+            val close = {
+                viewModel.clear()
+                screen = connectFrom
+            }
+            BackHandler(onBack = close)
+            EnterCodeScreen(
+                role = role,
+                code = viewModel.code,
+                errorMessage = errorMessage,
+                onCodeChange = viewModel::onCodeChange,
+                onConnectClick = { if (viewModel.onConnectClick()) screen = connectFrom },
+                onBackClick = close,
+            )
+        }
+
+        DemoScreen.CareHome -> {
             BackHandler { screen = DemoScreen.Login } // мок одјава
-            HomeScreen()
+            // Секој корисник има свој ViewModel, за да не се види туѓа листа по нова најава.
+            val viewModel: CareHomeViewModel = viewModel(key = "care-${user?.email}")
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            CareHomeScreen(
+                state = state,
+                onConversationClick = {
+                    chatPersonId = it.personId
+                    screen = DemoScreen.Chat
+                },
+                onAddByCodeClick = {
+                    connectFrom = DemoScreen.CareHome
+                    screen = DemoScreen.EnterCode
+                },
+                onSettingsClick = { screen = DemoScreen.Settings },
+            )
+        }
+
+        DemoScreen.ElderHome -> {
+            BackHandler { screen = DemoScreen.Login } // мок одјава
+            val viewModel: ElderHomeViewModel = viewModel()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            ElderHomeScreen(
+                state = state,
+                onMessagesClick = { screen = DemoScreen.Messages },
+                onPeopleClick = {
+                    peopleFrom = DemoScreen.ElderHome
+                    screen = DemoScreen.People
+                },
+                onSettingsClick = { screen = DemoScreen.Settings },
+                // Овие екрани сè уште не постојат, па копчињата засега не водат никаде.
+                onCallCaregiverClick = {},
+                onCallDoctorClick = {},
+            )
+        }
+
+        DemoScreen.People -> {
+            val viewModel: PeopleViewModel = viewModel(key = "people-${user?.email}")
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            BackHandler { screen = peopleFrom }
+            PeopleScreen(
+                state = state,
+                onCallClick = {}, // повиците доаѓаат во подоцнежен чекор
+                onRemoveClick = viewModel::onRemoveClick,
+                onRemoveConfirm = viewModel::onRemoveConfirm,
+                onRemoveDismiss = viewModel::onRemoveDismiss,
+                onAddClick = {
+                    connectFrom = DemoScreen.People
+                    screen = addPerson
+                },
+                onBackClick = { screen = peopleFrom },
+            )
+        }
+
+        DemoScreen.Messages -> {
+            val viewModel: MessagesViewModel = viewModel()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            BackHandler { screen = DemoScreen.ElderHome }
+            MessagesScreen(
+                state = state,
+                onConversationClick = {
+                    chatPersonId = it.personId
+                    screen = DemoScreen.Chat
+                },
+                onAddPersonClick = {
+                    connectFrom = DemoScreen.Messages
+                    screen = DemoScreen.ConnectCode
+                },
+                onBackClick = { screen = DemoScreen.ElderHome },
+            )
+        }
+
+        DemoScreen.Chat -> {
+            val context = LocalContext.current
+            // Секое лице има свој ViewModel, затоа key го содржи id-то.
+            val viewModel: ChatViewModel = viewModel(key = "chat-$chatPersonId") {
+                ChatViewModel(chatPersonId, NetworkMonitor(context.applicationContext))
+            }
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(viewModel) { viewModel.onOpened() }
+            BackHandler { screen = conversations }
+            ChatScreen(
+                state = state,
+                draft = viewModel.draft,
+                onDraftChange = viewModel::onDraftChange,
+                onSendClick = viewModel::onSendClick,
+                onQuickReplyClick = viewModel::onQuickReplyClick,
+                onCallClick = {}, // повиците доаѓаат во подоцнежен чекор
+                onBackClick = { screen = conversations },
+            )
+        }
+
+        DemoScreen.Settings -> {
+            val context = LocalContext.current
+            val viewModel: SettingsViewModel = viewModel(key = "settings-${user?.email}")
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            // Дозволите се читаат одново секогаш кога корисникот ќе се врати на екранот.
+            LifecycleResumeEffect(viewModel) {
+                viewModel.onPermissionsChecked(readPermissionStatus(context))
+                onPauseOrDispose {}
+            }
+            BackHandler { screen = home }
+            SettingsScreen(
+                state = state,
+                onPeopleClick = {
+                    peopleFrom = DemoScreen.Settings
+                    screen = DemoScreen.People
+                },
+                onNotificationsClick = rememberNotificationsClick(),
+                onMicrophoneClick = rememberMicrophoneClick(),
+                onLogoutClick = viewModel::onLogoutClick,
+                onLogoutConfirm = {
+                    viewModel.onLogoutConfirm()
+                    screen = DemoScreen.Login
+                },
+                onLogoutDismiss = viewModel::onLogoutDismiss,
+                onBackClick = { screen = home },
+            )
         }
     }
+}
+
+/** Го отвора системскиот прозорец за споделување (Viber, SMS, е-пошта…). */
+private fun shareCode(context: Context, code: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, "Мојот код за поврзување во Близу е $code.")
+    context.startActivity(Intent.createChooser(send, "Сподели го кодот"))
 }
