@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -218,7 +219,7 @@ fun StatusBadge(status: ObservationStatus, modifier: Modifier = Modifier) {
 
 // ───────────────────────── Плочка и картичка ─────────────────────────
 
-/** Голема плочка за почетниот екран на пациентот (мрежа од 2 колони). */
+/** Голема плочка за почетниот екран на пациентот (мрежа од 2 колони). `badge` е кратка ознака, на пр. „2 нови“. */
 @Composable
 fun ActionTile(
     label: String,
@@ -226,6 +227,7 @@ fun ActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     emergency: Boolean = false,
+    badge: String? = null,
 ) {
     val x = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiTheme.extra
     val shape = RoundedCornerShape(_root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.RadiusLg)
@@ -244,16 +246,33 @@ fun ActionTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 136.dp)
-                .padding(_root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space3),
+                .padding(start = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space4, top = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space4, end = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space3, bottom = _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space4),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (emergency) x.onDanger else x.link,
-                modifier = _root_ide_package_.androidx.compose.ui.Modifier.Companion.size(
-                    _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.IconLg),
-            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (emergency) x.onDanger else x.link,
+                    modifier = Modifier.size(_root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.IconLg),
+                )
+                if (badge != null) {
+                    Text(
+                        badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(percent = 50))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
             Spacer(
                 _root_ide_package_.androidx.compose.ui.Modifier.Companion.height(
                     _root_ide_package_.mk.ukim.finki.blizu.core.designsystem.FinkiDimens.Space4))

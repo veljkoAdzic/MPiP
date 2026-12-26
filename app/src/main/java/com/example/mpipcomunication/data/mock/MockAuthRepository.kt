@@ -1,6 +1,9 @@
 package com.example.mpipcomunication.data.mock
 
 import com.example.mpipcomunication.ui.screens.auth.UserRole
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Корисник во мок податоците. */
 data class MockUser(
@@ -25,16 +28,33 @@ object MockAuthRepository {
         MockUser("Д-р Марко Лекар", "marko@blizu.mk", "070555666", "1234", UserRole.Doctor),
     )
 
+    private val _currentUser = MutableStateFlow<MockUser?>(null)
+
+    /** Најавениот корисник, или null пред најава. */
+    val currentUser: StateFlow<MockUser?> = _currentUser.asStateFlow()
+
     /** Враќа корисник ако е-поштата и лозинката се точни, инаку null. */
     fun login(email: String, password: String): MockUser? =
         users.firstOrNull { it.email.equals(email.trim(), ignoreCase = true) && it.password == password }
+            ?.also(::setCurrentUser)
+
+    fun logout() {
+        _currentUser.value = null
+    }
 
     /** Враќа порака за грешка, или null ако регистрацијата успеа. */
     fun register(user: MockUser): String? {
         if (users.any { it.email.equals(user.email.trim(), ignoreCase = true) }) {
             return "Веќе постои сметка со оваа е-пошта."
         }
-        users += user.copy(email = user.email.trim())
+        val saved = user.copy(email = user.email.trim())
+        users += saved
+        setCurrentUser(saved) // по регистрација корисникот е веднаш најавен
         return null
+    }
+
+    private fun setCurrentUser(user: MockUser) {
+        MockPeopleRepository.openFor(user) // секој корисник има своја листа на луѓе
+        _currentUser.value = user
     }
 }

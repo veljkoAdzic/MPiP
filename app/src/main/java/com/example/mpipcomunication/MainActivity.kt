@@ -1,5 +1,7 @@
 package com.example.mpipcomunication
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,7 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.mpipcomunication.call.CallPeer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -26,8 +30,13 @@ import com.example.mpipcomunication.call.demo.CallDemo
 import com.example.mpipcomunication.call.demo.CallDemoViewModel
 import com.example.mpipcomunication.call.ui.CallRoute
 import com.example.mpipcomunication.call.ui.CallViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mpipcomunication.data.mock.MockAuthRepository
+import com.example.mpipcomunication.data.mock.MockPerson
 import com.example.mpipcomunication.data.mock.MockUser
+import com.example.mpipcomunication.data.network.NetworkMonitor
 import com.example.mpipcomunication.ui.screens.auth.LoginScreen
 import com.example.mpipcomunication.ui.screens.auth.LoginUiState
 import com.example.mpipcomunication.ui.screens.auth.LoginViewModel
@@ -35,6 +44,27 @@ import com.example.mpipcomunication.ui.screens.auth.RegisterScreen
 import com.example.mpipcomunication.ui.screens.auth.RegisterUiState
 import com.example.mpipcomunication.ui.screens.auth.RegisterViewModel
 import com.example.mpipcomunication.ui.screens.home.HomeScreen
+import com.example.mpipcomunication.ui.screens.auth.UserRole
+import com.example.mpipcomunication.ui.screens.chat.ChatScreen
+import com.example.mpipcomunication.ui.screens.chat.ChatViewModel
+import com.example.mpipcomunication.ui.screens.connect.ConnectCodeScreen
+import com.example.mpipcomunication.ui.screens.connect.ConnectCodeViewModel
+import com.example.mpipcomunication.ui.screens.connect.EnterCodeScreen
+import com.example.mpipcomunication.ui.screens.connect.EnterCodeViewModel
+import com.example.mpipcomunication.ui.screens.home.ElderHomeScreen
+import com.example.mpipcomunication.ui.screens.home.ElderHomeViewModel
+import com.example.mpipcomunication.ui.screens.home.CareHomeScreen
+import com.example.mpipcomunication.ui.screens.home.CareHomeViewModel
+import com.example.mpipcomunication.ui.screens.messages.MessagesScreen
+import com.example.mpipcomunication.ui.screens.messages.MessagesViewModel
+import com.example.mpipcomunication.ui.screens.people.PeopleScreen
+import com.example.mpipcomunication.ui.screens.people.PeopleViewModel
+import com.example.mpipcomunication.ui.screens.settings.SettingsScreen
+import com.example.mpipcomunication.ui.screens.settings.SettingsViewModel
+import com.example.mpipcomunication.ui.screens.settings.readPermissionStatus
+import com.example.mpipcomunication.ui.screens.settings.rememberMicrophoneClick
+import com.example.mpipcomunication.ui.screens.settings.rememberNotificationsClick
+import com.example.mpipcomunication.ui.theme.FinkiConfirmDialog
 import com.example.mpipcomunication.ui.theme.FinkiSplashScreen
 import kotlinx.coroutines.delay
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
@@ -119,4 +149,12 @@ private fun AppNavigation() {
             }
         },
     )
+}
+
+/** Го отвора системскиот прозорец за споделување (Viber, SMS, е-пошта…). */
+private fun shareCode(context: Context, code: String) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, "Мојот код за поврзување во Близу е $code.")
+    context.startActivity(Intent.createChooser(send, "Сподели го кодот"))
 }
