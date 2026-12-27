@@ -1,5 +1,6 @@
 package com.example.mpipcomunication.data.auth
 
+import com.example.mpipcomunication.ui.screens.auth.UserRole
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
@@ -37,6 +38,16 @@ class AuthRepository {
         db.collection("linkCodes").document(code)
             .set(mapOf("elderlyUid" to uid, "expiresAt" to expires)).await()
         return code
+    }
+
+    suspend fun currentRole(): UserRole {
+        val doc = db.collection("users").document(uid).get().await()
+        return when (doc.getString("role")) {
+            "elderly" -> UserRole.Elder
+            "caretaker" -> UserRole.Caregiver
+            "doctor" -> UserRole.Doctor
+            else -> error("Missing role")
+        }
     }
 
 }
